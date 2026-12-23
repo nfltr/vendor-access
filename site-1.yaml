@@ -1,0 +1,4 @@
+# What site-1 shares: one service, on its loopback address (nfltr up).
+agent: site-1
+services:
+  console: { tcp: 7001, e2ee: true }

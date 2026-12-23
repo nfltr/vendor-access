@@ -1,0 +1,44 @@
+# The trial (TRIAL.md): your relay, the customer's two machines and the
+# vendor's one, on one docker host. No port is published and neither network
+# has a route out; the vendor's network does not reach the customer's
+# machines: only the relay is on both.
+name: vendor-access-trial
+
+x-machine: &machine
+  image: ${COMPOSE_PROJECT_NAME} # docker build -t vendor-access-trial . (TRIAL.md)
+  pull_policy: never
+  init: true
+
+networks:
+  customer: { internal: true }
+  vendor: { internal: true }
+
+services:
+  relay:
+    <<: *machine
+    hostname: relay
+    networks: [customer, vendor]
+    command: [nfltr-relay, serve, --data-dir, relay, --tls-self-signed, --tls-name, relay]
+    healthcheck:
+      test: [CMD, test, -s, relay/admin-enrol-code, -a, -s, relay/ports.json]
+      interval: 1s
+      retries: 60
+
+  # the customer's administrator: the organisation's root, and who approves
+  admin:
+    <<: *machine
+    hostname: admin
+    networks: [customer]
+
+  # the customer's machine with the service: a console on 127.0.0.1:7001
+  site-1:
+    <<: *machine
+    hostname: site-1
+    networks: [customer]
+    command: [python3, console.py, console.port, "7001"]
+
+  # the vendor's engineer
+  vendor:
+    <<: *machine
+    hostname: vendor
+    networks: [vendor]
