@@ -2,90 +2,56 @@
 
 You play both sides on one Linux machine with docker: the **customer**, who
 runs the relay and shares one service, and the **vendor**, whose engineer
-needs it for half an hour. Nothing is published to your network and nothing
-leaves it: the machines are containers on two docker networks without a route
-out, and only your relay is on both.
+needs it for half an hour. One command sets both organisations up; the visit
+is eight more. No port is published to your network. The machines are
+containers on two docker networks, one a side, and only your relay is on both;
+the customer's and the vendor's machines have no route out.
 
-The commands took half a minute on a Linux machine that had docker and nothing
-of ours (v2.1.123, image build included); the rest is your reading and typing.
-
-You need docker with the compose plugin, internet access while the image is
-built, and a copy of this directory. Run every command in it. Where a command
+You need docker with the compose plugin, internet access for the setup,
+and a copy of this directory. Run every command in it. Where a command
 holds `<invite>`, `<request>` or `<grant>`, paste what an earlier command
 printed. `test_trial.py` runs the commands below, as they are written here.
 
-## 1. Start the relay and the machines
+## 1. Set up both organisations
 
-```bash host
-docker build --no-cache --build-arg NFLTR_VERSION -t vendor-access-trial .
+```bash setup
 docker compose up -d --wait
-docker compose exec -T admin nfltr version
 ```
 
-```text
-nfltr v…
-```
+It downloads the latest nfltr release (`NFLTR_VERSION` in your environment
+pins another), runs it in `python:3-slim` containers, and returns when four machines are ready:
 
-The image holds the latest release, from the installer anyone uses
-(`NFLTR_VERSION` in your environment pins another).
+- `relay`: your own relay. Its container downloads nfltr for all four.
+- `admin`: the customer's administrator. It holds the root key of the
+  customer's organisation, and it approves.
+- `site-1`: the customer's machine with the service, a small maintenance
+  console on its own loopback address, `127.0.0.1:7001`. The vendor's network
+  does not reach it.
+- `vendor`: the vendor's engineer, in the vendor's own organisation with its
+  own root key. Neither side holds a key of the other.
 
-Four containers: `relay`; the customer's `admin` and `site-1`; the vendor's
-`vendor`. `site-1` runs a small maintenance console on its own loopback
-address, `127.0.0.1:7001`. The vendor's network does not reach it.
+[What it ran](#what-the-setup-ran) is listed below. If it fails,
+`docker compose logs` says why; clean up (the last command here) and start
+again.
 
-## 2. Customer: your organisation, and the service
+## 2. Customer: invite the vendor
 
-The relay makes a single-use code for its first machine; `admin` joins with
-it. The code goes through a pipe and is never shown.
-
-```bash customer
-docker compose exec -T relay nfltr-relay machines code --data-dir relay --code-file relay/admin-enrol-code | docker compose exec -T admin nfltr join --code-file -
-```
-
-Make your organisation. Its root key stays on `admin`. Choose a passphrase of
-at least 12 characters: it is asked twice here, and once more in the last
-step of this section. (On a Mac the root can live in
-the Secure Enclave instead, and each root signature asks for Touch ID.)
-
-```bash customer
-docker compose exec admin nfltr org init --groups site --recovery-out recovery.key
-```
-
-Add `site-1`, and let it share the one service its file names:
-
-```bash customer
-docker compose exec -T admin nfltr machines add site-1 --group site | docker compose exec -T site-1 nfltr join --code-file -
-docker compose exec site-1 nfltr daemon install -c site-1.yaml
-docker compose exec site-1 cat site-1.yaml
-```
-
-```text
-  console: { tcp: 7001, e2ee: true }
-```
-
-Invite the vendor to ask for it. The invite grants nothing by itself: you
+The setup made an invite for the one service. It grants nothing by itself: you
 approve each request.
 
 ```bash customer
-docker compose exec admin nfltr access invite site-1/console
+docker compose exec admin cat invite
 ```
 
 ```text
-It grants nothing: …
+nfltr access request …
 ```
 
-## 3. Vendor: log in, and ask
+The last word is the invite. A customer would mail it.
 
-The customer, who runs the relay, gives the vendor's first machine a code of
-its own. The vendor makes its own organisation, with its own passphrase:
-neither side holds a key of the other.
+## 3. Vendor: ask
 
-```bash vendor
-docker compose exec -T relay nfltr-relay machines code --data-dir relay --name vendor | docker compose exec -T vendor nfltr join --code-file -
-docker compose exec vendor nfltr org init --groups support --recovery-out recovery.key
-```
-
-Ask for 30 minutes with the invite from step 2:
+Ask for 30 minutes:
 
 ```bash vendor
 docker compose exec vendor nfltr access request <invite> --for 30m --reason TICKET-4821
@@ -102,7 +68,7 @@ docker compose exec admin nfltr access grants
 ```
 
 ```text
-request r-…: person:owner@o-….internal of organisation o-… asks for machine:site-1/console for 30m0s (TICKET-4821), …
+request r-…: organisation o-…, which this machine has no name for (claims: "person:owner@o-….internal") asks for machine:site-1/console for 30m0s (reason claimed: "TICKET-4821"), …
 ```
 
 Approve it: answer `y`.
@@ -115,10 +81,13 @@ docker compose exec admin nfltr access approve <request>
 request r-… approved: grant …
 ```
 
-## 5. Vendor: reach the service
+## 5. Vendor: use the service
 
-```bash vendor
-echo status | docker compose exec -T vendor nfltr pipe site-1/console
+In a second terminal, open a session to the customer's organisation (step 3
+printed its id: `<org>`), type `status`, and leave it open:
+
+```bash vendor open
+docker compose exec vendor nfltr pipe --org <org> site-1/console
 ```
 
 ```text
@@ -132,13 +101,6 @@ and no inbound port at `site-1`. The session is end to end encrypted between
 
 ## 6. Customer: revoke while the vendor is connected
 
-In a second terminal, the vendor opens a session and leaves it open. Type
-`status` and see the answer:
-
-```bash vendor open
-docker compose exec vendor nfltr pipe site-1/console
-```
-
 In the first terminal, revoke the grant (step 4 printed its number):
 
 ```bash customer
@@ -149,11 +111,11 @@ The session in the second terminal ends at once. A new one is refused, and
 the refusal names the vendor's next step, asking again:
 
 ```bash vendor refused
-echo status | docker compose exec -T vendor nfltr pipe site-1/console
+docker compose exec vendor nfltr pipe --org <org> site-1/console
 ```
 
 ```text
-refused: no grant in force …; if site-1/console is your customer's, ask for it: nfltr access request site-1/console --org o-… --reason WHY …
+… revoked the grant at …; run nfltr access request site-1/console --org o-… --reason WHY to ask again
 ```
 
 ## 7. Customer: the record
@@ -172,9 +134,41 @@ record at most every 30 seconds, so the last line can take that long to show.
 
 ## Clean up
 
-```bash host
-docker compose down -v --rmi all
+```bash cleanup
+docker compose down -v
 ```
+
+That removes the four machines, their keys and the downloaded nfltr. The
+`python:3-slim` image stays.
+
+Until then the four machines stay as they are: after a restart of the
+computer, `docker compose up -d --wait` starts them again with the same
+organisations and record.
+
+## What the setup ran
+
+[`setup.sh`](setup.sh) types these for you, once:
+
+1. On the relay, the installer (`curl -fsSL https://nfltr.xyz/install.sh`), then
+   a single-use code for the first machine of each side:
+   `nfltr-relay machines code`. Codes go from machine to machine in a docker
+   volume and are not printed.
+2. On `admin`, `nfltr join --code-file -` with that code, then
+   `nfltr org init --groups site --recovery-out recovery.key`: the customer's
+   organisation.
+3. On `admin`, `nfltr machines add site-1 --group site`; on `site-1`,
+   `nfltr join --code-file -` with the code that printed, then
+   `nfltr daemon install -c /trial/site-1.yaml`, which shares the one service
+   [`site-1.yaml`](site-1.yaml) names.
+4. On `admin`, `nfltr access invite site-1/console --for 720h`: the invite.
+   It names the customer's owner as the one who approves.
+5. On `vendor`, `nfltr join --code-file -`, then
+   `nfltr org init --groups support --recovery-out recovery.key`: the vendor's
+   organisation.
+
+`nfltr org init` asks for a passphrase that guards the root key. The setup
+makes a random one and leaves it in the file `passphrase` on `admin` and on
+`vendor`. That is for a trial only.
 
 ## From here to two real networks
 
@@ -183,6 +177,9 @@ docker compose down -v --rmi all
   has its user, its service, its certificate and its firewall rule.
 - **Each machine** installs `nfltr` itself and dials out to the relay. Send
   its code the way you send any secret; a code works once.
+- **The passphrase** of each root is yours to choose, and to type at the
+  prompt. On a Mac the root can live in the Secure Enclave instead, and each
+  root signature asks for Touch ID. Move `recovery.key` offline.
 - **Your own service** goes in `site-1.yaml` in place of the console: the TCP
   port it listens on at `127.0.0.1`.
 - **The service manager** here is a stand-in (`service-manager.sh`), because a

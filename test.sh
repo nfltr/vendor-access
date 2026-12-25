@@ -5,7 +5,8 @@
 #                   uses DIR's binaries instead), your own relay on loopback:
 #                   it exits 0, prints no code or key, leaves no process and
 #                   no file behind, and makes the checks transcript.txt shows
-#   test.sh trial   every command of TRIAL.md, as written (test_trial.py)
+#   test.sh trial   every command of TRIAL.md, as written (test_trial.py;
+#                   VENDOR_ACCESS_BIN as above, Linux binaries)
 #   test.sh         both
 # Needs curl, python3, perl and script(1); trial: docker with compose.
 set -euo pipefail

@@ -42,7 +42,7 @@
    ok: two organisations: the customer's is o-cbqh2eog4jx7iy42lhs56c7afa, the vendor's o-ab6hhj64bhwfqc5vmgwcx3h6h4
 
 == before any approval
-[eng-1] $ echo status | nfltr pipe site-1/console
+[eng-1] $ echo status | nfltr pipe --org o-… site-1/console
     site-1/console: no machine of your account and no group of your organisation is named site-1 (nfltr services lists the names)
    ok: with no grant, the engineer's session is refused
 
@@ -60,7 +60,7 @@
     request r-eX_0INpHSdLf8TiE approved: grant 43bbddcdf0d091758e28e5cfe080c7b3, person:owner@o-ab6hhj64bhwfqc5vmgwcx3h6h4.internal may use machine:site-1/console until 2026-12-23T10:21:35Z
 
 == the engineer works on site-1/console
-[eng-1] $ printf 'status\nrestart pump-controller\nstatus\n' | nfltr pipe site-1/console
+[eng-1] $ printf 'status\nrestart pump-controller\nstatus\n' | nfltr pipe --org o-… site-1/console
     site-1 maintenance console
     pump-controller: FAULT (stale config)
     pump-controller: restarted
@@ -73,14 +73,14 @@
    ok: the customer's machines keep the record: when, the service, who, the grant, its approver, the vendor's organisation
 
 == the customer revokes while the engineer's session is open
-[eng-1] $ nfltr pipe site-1/console      (a session held open)
+[eng-1] $ nfltr pipe --org o-… site-1/console      (a session held open)
 [customer-root] $ nfltr access revoke 43bbddcdf0d091758e28e5cfe080c7b3
     grant 43bbddcdf0d091758e28e5cfe080c7b3 of r-eX_0INpHSdLf8TiE: the revoke is in your revoke mailbox on the relay; serving machines holding a grant you signed end its sessions when they read it (at once while online, at most 10m0s)
     grant 43bbddcdf0d091758e28e5cfe080c7b3 of request r-eX_0INpHSdLf8TiE revoked: the issuer's next CRL lists every grant of it and it grants it no more; serving machines end their sessions when they take that CRL
     session reset: link: session reset (unspecified) 1 hop(s) beyond the peer
    ok: the open session ended 0.0 s after the revoke (bound: 30 s)
-[eng-1] $ echo status | nfltr pipe site-1/console
-    refused: no grant in force of that organisation names this machine's organisation and that machine (hop 0, trace 7f0fe07ae0aad7e8b88fbe6cd82a851a); if site-1/console is your customer's, ask for it: nfltr access request site-1/console --org o-cbqh2eog4jx7iy42lhs56c7afa --reason WHY (their approvers decide; nfltr access grants shows the answer)
+[eng-1] $ echo status | nfltr pipe --org o-… site-1/console
+    this machine holds no grant of organisation o-… for site-1/console; organisation o-… revoked the grant at …; run nfltr access request site-1/console --org o-… --reason WHY to ask again
    ok: after the revoke, a new session is refused, and the refusal names the next step: ask the customer again
 
 == a grant ends on time: the engineer asks for 20 s, and nobody revokes
@@ -89,9 +89,9 @@
 [customer-root] $ nfltr access approve r-PNP5kCQUXdt15360 --yes
     approve: person:owner@o-ab6hhj64bhwfqc5vmgwcx3h6h4.internal of organisation o-ab6hhj64bhwfqc5vmgwcx3h6h4 (log c36312c1f8a99286120f0ca89ea3d65000a74f8adc09ce8a54c9c6321c51fb83) uses machine:site-1/console for 20s (TICKET-4821-followup)
     request r-PNP5kCQUXdt15360 approved: grant 6ade81725e0f34072fa77a310d448572, person:owner@o-ab6hhj64bhwfqc5vmgwcx3h6h4.internal may use machine:site-1/console until 2026-12-23T09:51:56Z
-[eng-1] $ nfltr pipe site-1/console      (a session held open)
+[eng-1] $ nfltr pipe --org o-… site-1/console      (a session held open)
    ok: site-1 ended the open session 19.6 s after the approval of a 20 s grant
-[eng-1] $ echo status | nfltr pipe site-1/console
+[eng-1] $ echo status | nfltr pipe --org o-… site-1/console
    ok: after the grant's end, a new session is refused; the 30m grant above ends the same way
 
 == the customer's record, at the end

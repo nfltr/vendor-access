@@ -97,7 +97,7 @@ ln -s launchctl "${T}/shim/systemctl" && ln -s launchctl "${T}/shim/loginctl"
 
 say "the released nfltr, and the relay"
 show eng-1 nfltr version || die "nfltr version"
-on eng-1 nfltr access request --help 2>&1 | grep -F -- "-org" >/dev/null || die "v2.1.105 or newer is needed for access request --org (nfltr update)"
+on eng-1 nfltr pipe --help 2>&1 | grep -F -- "--org" >/dev/null || die "v2.1.125 or newer is needed for pipe --org (nfltr update)"
 if [[ "${MODE}" == own ]]; then
 	command -v nfltr-relay >/dev/null || die "nfltr-relay is not on PATH (curl -fsSL https://nfltr.xyz/install.sh | sh -s -- --with relay)"
 	ROOT=admin # your own relay names its first machine admin: here the customer's root's
@@ -175,11 +175,11 @@ CID="$(orgid customer-root)" VID="$(orgid vendor-root)"
 ok "two organisations: the customer's is ${CID}, the vendor's ${VID}"
 
 # ask LINE...: eng-1 opens one session to site-1/console, sends the lines, prints the answers.
-ask() { printf '%s\n' "$@" | on eng-1 "${TO[@]}" 30 nfltr pipe site-1/console 2>"${T}/log/pipe.err"; }
+ask() { printf '%s\n' "$@" | on eng-1 "${TO[@]}" 30 nfltr pipe --org "${CID}" site-1/console 2>"${T}/log/pipe.err"; }
 # why FILE: the last message nfltr pipe wrote there: why a session was refused or ended.
 why() { sed -n 's/.*"message":"\([^"]*\)".*/\1/p' "$1" | tail -1; }
 say "before any approval"
-echo "[eng-1] \$ echo status | nfltr pipe site-1/console"
+echo "[eng-1] \$ echo status | nfltr pipe --org ${CID} site-1/console"
 ANS="$(ask status)" && die "the engineer reached site-1/console with no grant: ${ANS}"
 printf '    %s\n' "$(why "${T}/log/pipe.err")"
 ok "with no grant, the engineer's session is refused"
@@ -197,7 +197,7 @@ GRANT="$(printf '%s\n' "${OUT}" | sed -n 's/.* approved: grant \([0-9a-f]*\),.*/
 [[ -n "${GRANT}" ]] || die "the approval printed no grant"
 
 say "the engineer works on site-1/console"
-echo "[eng-1] \$ printf 'status\\nrestart pump-controller\\nstatus\\n' | nfltr pipe site-1/console"
+echo "[eng-1] \$ printf 'status\\nrestart pump-controller\\nstatus\\n' | nfltr pipe --org ${CID} site-1/console"
 for _ in $(seq "${BOUND}"); do ANS="$(ask status "restart pump-controller" status)" && break; sleep 1; done
 printf '%s\n' "${ANS}" | sed 's/^/    /'
 [[ "${ANS}" == *"pump-controller: OK"* ]] || die "the engineer's session on the grant: $(tail -1 "${T}/log/pipe.err")"
@@ -212,7 +212,7 @@ ok "the customer's machines keep the record: when, the service, who, the grant, 
 hold() {
 	rm -f "${T}/held.in" "${T}/held.out" && mkfifo "${T}/held.in"
 	mach eng-1
-	"${M[@]}" nfltr pipe site-1/console <"${T}/held.in" >"${T}/held.out" 2>"${T}/held.err" &
+	"${M[@]}" nfltr pipe --org "${CID}" site-1/console <"${T}/held.in" >"${T}/held.out" 2>"${T}/held.err" &
 	HELD=$!
 	PIDS+=("${HELD}")
 	exec 8>"${T}/held.in"
@@ -224,7 +224,7 @@ held() { kill -0 "${HELD}" 2>/dev/null; }
 ends() { for _ in $(seq $(($1 * 5))); do held || break; sleep 0.2; done; exec 8>&-; ! held; } # SECONDS: the held session ends within them
 
 say "the customer revokes while the engineer's session is open"
-echo "[eng-1] \$ nfltr pipe site-1/console      (a session held open)"
+echo "[eng-1] \$ nfltr pipe --org ${CID} site-1/console      (a session held open)"
 hold || die "the engineer's held session did not open: $(tail -1 "${T}/held.err")"
 show customer-root nfltr access revoke "${GRANT}" || die "the customer's revoke"
 T0="$(now)"
@@ -232,11 +232,11 @@ ends "${BOUND}" || die "the engineer's session is still open ${BOUND} s after th
 CUT="$(since "${T0}")"
 printf '    %s\n' "$(why "${T}/held.err")"
 ok "the open session ended ${CUT} s after the revoke (bound: ${BOUND} s)"
-echo "[eng-1] \$ echo status | nfltr pipe site-1/console"
+echo "[eng-1] \$ echo status | nfltr pipe --org ${CID} site-1/console"
 ANS="$(ask status)" && die "the engineer reached site-1/console after the revoke: ${ANS}"
 WHY="$(why "${T}/log/pipe.err")"
 printf '    %s\n' "${WHY}"
-[[ "${WHY}" == *"refused"*"nfltr access request site-1/console --org ${CID}"* ]] || die "the refusal does not name the engineer's next step: ${WHY}"
+[[ "${WHY}" == *"revoked"*"nfltr access request site-1/console --org ${CID}"* ]] || die "the refusal does not name the engineer's next step: ${WHY}"
 ok "after the revoke, a new session is refused, and the refusal names the next step: ask the customer again"
 
 say "a grant ends on time: the engineer asks for ${SHORT} s, and nobody revokes"
@@ -244,13 +244,13 @@ show eng-1 nfltr access request site-1/console --org "${CID}" --for "${SHORT}s" 
 REQ2="$(printf '%s\n' "${OUT}" | sed -n 's/^request \(r-[A-Za-z0-9_-]*\):.*/\1/p' | sed -n 1p)"
 show customer-root nfltr access approve "${REQ2}" --yes || die "the customer's second approval"
 T0="$(now)"
-echo "[eng-1] \$ nfltr pipe site-1/console      (a session held open)"
+echo "[eng-1] \$ nfltr pipe --org ${CID} site-1/console      (a session held open)"
 hold || die "the engineer's held session did not open: $(tail -1 "${T}/held.err")"
 ends $((SHORT + BOUND)) || die "the engineer's session is still open ${BOUND} s after the grant's end"
 E="$(since "${T0}")"
 within $((SHORT - 3)) "${E}" || die "the session ended ${E} s after the approval, before the grant's ${SHORT} s"
 ok "site-1 ended the open session ${E} s after the approval of a ${SHORT} s grant"
-echo "[eng-1] \$ echo status | nfltr pipe site-1/console"
+echo "[eng-1] \$ echo status | nfltr pipe --org ${CID} site-1/console"
 ANS="$(ask status)" && die "the engineer reached site-1/console after the grant ended: ${ANS}"
 ok "after the grant's end, a new session is refused; the ${FOR} grant above ends the same way"
 

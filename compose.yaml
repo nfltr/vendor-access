@@ -1,44 +1,63 @@
-# The trial (TRIAL.md): your relay, the customer's two machines and the
-# vendor's one, on one docker host. No port is published and neither network
-# has a route out; the vendor's network does not reach the customer's
-# machines: only the relay is on both.
+# The trial (TRIAL.md): `docker compose up -d --wait` starts your relay, the
+# customer's two machines and the vendor's one on one docker host, and
+# setup.sh makes the two organisations on their first start. No image is built.
+# No port is published, and the vendor's network does not reach the customer's
+# machines: only the relay is on both. Only the relay's container has a route
+# out: it downloads nfltr for all four.
 name: vendor-access-trial
 
 x-machine: &machine
-  image: ${COMPOSE_PROJECT_NAME} # docker build -t vendor-access-trial . (TRIAL.md)
-  pull_policy: never
+  image: python:3-slim
   init: true
+  working_dir: /root
+  environment: { HOME: /root, NFLTR_CONFIG: /root/.config/nfltr/nfltr.json, PATH: "/opt/nfltr:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" }
+  healthcheck: # setup.sh has finished
+    test: [CMD, test, -e, ready]
+    interval: 1s
+    retries: 300
 
 networks:
   customer: { internal: true }
   vendor: { internal: true }
+  download:
+
+volumes:
+  nfltr: # the released binaries
+  # single-use join codes on their way from one machine to the next
+  codes-customer:
+  codes-vendor:
 
 services:
   relay:
     <<: *machine
     hostname: relay
-    networks: [customer, vendor]
-    command: [nfltr-relay, serve, --data-dir, relay, --tls-self-signed, --tls-name, relay]
-    healthcheck:
-      test: [CMD, test, -s, relay/admin-enrol-code, -a, -s, relay/ports.json]
-      interval: 1s
-      retries: 60
+    networks: [customer, vendor, download]
+    volumes: [".:/trial:ro,z", nfltr:/opt/nfltr, codes-customer:/root/codes-customer, codes-vendor:/root/codes-vendor]
+    command: [/trial/setup.sh, relay, "${NFLTR_VERSION:-}"]
 
   # the customer's administrator: the organisation's root, and who approves
   admin:
     <<: *machine
     hostname: admin
     networks: [customer]
+    volumes: [".:/trial:ro,z", nfltr:/opt/nfltr:ro, codes-customer:/root/codes-customer]
+    depends_on: { relay: { condition: service_healthy } }
+    command: [/trial/setup.sh, admin]
 
   # the customer's machine with the service: a console on 127.0.0.1:7001
   site-1:
     <<: *machine
     hostname: site-1
     networks: [customer]
-    command: [python3, console.py, console.port, "7001"]
+    volumes: [".:/trial:ro,z", nfltr:/opt/nfltr:ro, codes-customer:/root/codes-customer]
+    depends_on: { relay: { condition: service_healthy } }
+    command: [/trial/setup.sh, site-1]
 
   # the vendor's engineer
   vendor:
     <<: *machine
     hostname: vendor
     networks: [vendor]
+    volumes: [".:/trial:ro,z", nfltr:/opt/nfltr:ro, codes-vendor:/root/codes-vendor]
+    depends_on: { relay: { condition: service_healthy } }
+    command: [/trial/setup.sh, vendor]

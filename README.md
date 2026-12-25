@@ -17,11 +17,19 @@ on one computer, with the released `nfltr`:
    session with it.
 7. The customer's own machines keep the record of every session.
 
-## Try it in your own network
+## Try it: one command, then the visit
 
-[TRIAL.md](TRIAL.md): your own relay, the customer's side and the vendor's
-side, typed by you, on one Linux machine with docker. From nothing to the
-vendor reaching the service, then the revoke that cuts it off.
+On a Linux machine with docker, in a copy of this directory:
+
+```bash
+docker compose up -d --wait
+```
+
+That is the whole setup: your own relay, the customer's organisation with its
+service, and the vendor's organisation. Then follow [TRIAL.md](TRIAL.md) from
+step 2 and type the visit yourself, both sides of it, in eight commands: the
+vendor asks, you approve with `y` at the terminal, the vendor's engineer uses
+the service, and you revoke while they are connected.
 
 ## Watch it run
 
@@ -106,8 +114,8 @@ nfltr access log
 The engineer uses the service while the grant lasts:
 
 ```bash
-nfltr pipe site-1/console
-nfltr forward site-1/console --listen 127.0.0.1:7000
+nfltr pipe site-1/console --org <customer's organisation id>
+nfltr forward site-1/console --org <customer's organisation id> --listen 127.0.0.1:7000
 ```
 
 `site-1` serves it with [`nfltr up`](https://nfltr.xyz/docs/cli#nfltr-up):
@@ -172,7 +180,7 @@ nfltr is in beta. What an organisation may ask for and will not find today:
   revocation delays it; the
   [organisations guide](https://nfltr.xyz/docs/guides/organisations)
   gives those bounds.
-- **No service is installed.** `nfltr org init` normally keeps the
+- **No service is installed by `demo.sh`.** `nfltr org init` normally keeps the
   organisation's issuer running as the machine's service. So that nothing
   is installed on your computer, the script gives its four machines a
   stand-in service manager that runs the same command as a background
@@ -183,7 +191,8 @@ nfltr is in beta. What an organisation may ask for and will not find today:
 `./test.sh` installs the latest release, runs `demo.sh`, and fails if the demo
 fails, prints a code or a key, leaves a process or a file behind, or makes
 other checks than `transcript.txt` shows. Then it runs every command of
-[TRIAL.md](TRIAL.md) as written (docker with compose). `./test.sh demo` and
+[TRIAL.md](TRIAL.md) as written (docker with compose), and fails if the setup
+takes more than 1 command or the visit more than 10 typed lines. `./test.sh demo` and
 `./test.sh trial` run one of the two. To record `demo.cast` and
 `transcript.txt` again:
 
