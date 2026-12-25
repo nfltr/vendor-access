@@ -5,7 +5,7 @@
 # (deleted on exit; your own nfltr config is never read):
 #   customer: its root's machine, and site-1, which shares one service
 #   vendor:   its root's machine, and eng-1, the engineer's
-# Runs the released nfltr (v2.1.123 or newer) against
+# Runs the released nfltr (v2.1.126 or newer) against
 #   your own relay  (default: nfltr-relay on 127.0.0.1, started here), or
 #   nfltr.xyz       (VENDOR_ACCESS_RELAY=hosted VENDOR_ACCESS_CODES=DIR,
 #                    see README.md).
@@ -97,7 +97,7 @@ ln -s launchctl "${T}/shim/systemctl" && ln -s launchctl "${T}/shim/loginctl"
 
 say "the released nfltr, and the relay"
 show eng-1 nfltr version || die "nfltr version"
-on eng-1 nfltr pipe --help 2>&1 | grep -F -- "--org" >/dev/null || die "v2.1.125 or newer is needed for pipe --org (nfltr update)"
+on eng-1 nfltr pipe --help 2>&1 | grep -F -- "--org" >/dev/null || die "v2.1.126 or newer is needed for pipe --org (nfltr update)"
 if [[ "${MODE}" == own ]]; then
 	command -v nfltr-relay >/dev/null || die "nfltr-relay is not on PATH (curl -fsSL https://nfltr.xyz/install.sh | sh -s -- --with relay)"
 	ROOT=admin # your own relay names its first machine admin: here the customer's root's

@@ -71,13 +71,21 @@ docker compose exec admin nfltr access grants
 request r-…: organisation o-…, which this machine has no name for (claims: "person:owner@o-….internal") asks for machine:site-1/console for 30m0s (reason claimed: "TICKET-4821"), …
 ```
 
-Approve it: answer `y`.
+The first `o-…` is the id of the organisation that asks. "claims" and "reason
+claimed" are the vendor's own words. On a real network, compare the id with the
+one the vendor gave you by phone or in the contract; `nfltr org status` on the
+vendor's machine prints it on its first line.
+
+Approve it: answer `y`. The command says once more that no name on this machine
+vouches for that organisation, which is right for a first visit. To give it a
+name of your own for the next visits, add `--vendor-name acme`.
 
 ```bash customer
 docker compose exec admin nfltr access approve <request>
 ```
 
 ```text
+no name on this machine vouches for organisation o-…: check its id with the people you expect, …
 request r-… approved: grant …
 ```
 
@@ -130,7 +138,8 @@ site-1/console  owner@o-….internal (vendor) …  by grant r-… by owner@o-…
 
 Every session: when, which service, from which machine, under which grant,
 who approved it, the bytes each way, and how it ended. `site-1` sends its
-record at most every 30 seconds, so the last line can take that long to show.
+record at most every 30 seconds. Until then the session still shows as `open`:
+run the command again and it says `revoked`.
 
 ## Clean up
 

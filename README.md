@@ -36,7 +36,7 @@ the service, and you revoke while they are connected.
 One script plays the whole visit, without docker:
 
 ```bash
-curl -fsSL https://nfltr.xyz/install.sh | sh -s -- --with relay   # nfltr and nfltr-relay, v2.1.123 or newer
+curl -fsSL https://nfltr.xyz/install.sh | sh -s -- --with relay   # nfltr and nfltr-relay, v2.1.126 or newer
 ./demo.sh
 ```
 
