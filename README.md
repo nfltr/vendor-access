@@ -31,6 +31,9 @@ step 2 and type the visit yourself, both sides of it, in eight commands: the
 vendor asks, you approve with `y` at the terminal, the vendor's engineer uses
 the service, and you revoke while they are connected.
 
+To show the visit to other people, [DEMO.md](DEMO.md) has the same commands with
+what to say at each step, and what to do when one fails.
+
 ## Watch it run
 
 One script plays the whole visit, without docker:
@@ -52,7 +55,7 @@ printed.
 
 [`transcript.txt`](transcript.txt) is one run, and
 [`demo.cast`](demo.cast) the recording of the same run, on v2.1.123
-(`asciinema play demo.cast`).
+(`asciinema play demo.cast`, asciinema 2 or newer).
 
 ### On nfltr.xyz
 
@@ -191,13 +194,13 @@ nfltr is in beta. What an organisation may ask for and will not find today:
 `./test.sh` installs the latest release, runs `demo.sh`, and fails if the demo
 fails, prints a code or a key, leaves a process or a file behind, or makes
 other checks than `transcript.txt` shows. Then it runs every command of
-[TRIAL.md](TRIAL.md) as written (docker with compose), and fails if the setup
+[TRIAL.md](TRIAL.md) and of [DEMO.md](DEMO.md) as written (docker with compose), and fails if the setup
 takes more than 1 command or the visit more than 10 typed lines. `./test.sh demo` and
 `./test.sh trial` run one of the two. To record `demo.cast` and
 `transcript.txt` again:
 
 ```bash
-asciinema rec --overwrite -c './demo.sh | tee transcript.txt' demo.cast
+asciinema rec --overwrite -f asciicast-v2 -c './demo.sh | tee transcript.txt' demo.cast
 ```
 
 More: [Your software in your customers' networks](https://nfltr.xyz/docs/guides/your-software-in-customer-networks),

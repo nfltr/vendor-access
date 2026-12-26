@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Runs TRIAL.md: every bash block, in order, as written, at a terminal.
+"""Runs a guide: every bash block, in order, as written, at a terminal.
 
-usage: python3 test_trial.py        (docker with compose; runs in a copy of
-                                     this directory, wherever it is)
+usage: python3 test_trial.py [TRIAL.md | DEMO.md]   (default: TRIAL.md; docker
+        with compose; runs in a copy of this directory, wherever it is)
 
 A bash block without a known tag fails the test, so no command of the guide
 goes unrun. The tags: setup, customer, vendor, cleanup (exit 0 expected),
 "vendor open" (a session left open; the next customer block must end it),
 "vendor refused" (must fail). Setup is at most 1 command; the visit, from there
 to the clean-up, at most 10 typed lines, answers at prompts included. A text
-block is what the command before it prints, … standing for anything. <invite>,
+block is what the command before it prints, … standing for anything; a "text
+open" block, what the open session's terminal shows once it ended. <invite>,
 <request> and <grant> are taken from the output, as a reader pastes them.
 Before the clean-up the machines are restarted and must come back as they were.
 VENDOR_ACCESS_BIN=DIR runs DIR's Linux nfltr and nfltr-relay instead of the
@@ -29,6 +30,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+GUIDE = sys.argv[1] if len(sys.argv) > 1 else "TRIAL.md"
 LIMIT = 600  # seconds from the first command to the end of the visit
 SETUP, VISIT = 1, 10  # typed lines, at most
 CUT = 30     # seconds: a revoke ends an open session within this
@@ -44,7 +46,7 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def fail(msg):
-    print("FAIL: TRIAL.md: " + msg, file=sys.stderr)
+    print(f"FAIL: {GUIDE}: " + msg, file=sys.stderr)
     sys.exit(1)
 
 
@@ -142,9 +144,9 @@ def listed(text):
 
 
 def restarted(refused):
-    """The machines come back after a restart: the setup command returns, and
+    """The machines come back after a stop: the setup command returns, and
     site-1 still answers the vendor, with the same refusal."""
-    for cmd in (["restart", "-t", "1"], ["up", "-d", "--wait"]):
+    for cmd in (["stop", "-t", "1"], ["up", "-d", "--wait"]):
         got = subprocess.run(["docker", "compose"] + cmd, cwd=HERE, capture_output=True, text=True)
         if got.returncode:
             fail(f"docker compose {cmd[0]} after the visit: {got.stderr}")
@@ -171,16 +173,22 @@ def refusals():
 
 
 def run():
-    with open(os.path.join(HERE, "TRIAL.md"), encoding="utf-8") as f:
+    with open(os.path.join(HERE, GUIDE), encoding="utf-8") as f:
         text = f.read()
     guide = blocks(text)
-    listed(text)
+    if GUIDE == "TRIAL.md":
+        listed(text)
     if [t for t, _, _ in guide].count("bash vendor refused") != 1:
         fail("no step shows the refusal after the revoke")
-    seen, opened, last, start = {}, None, "", time.time()
+    seen, opened, last, ended_text, start = {}, None, "", None, time.time()
     reached = cut = ready = visit = refused = None
     typed = {"setup": 0, "visit": 0, "cleanup": 0}
     for tag, body, line in guide:
+        if tag == "text open":
+            if ended_text is None:
+                fail(f"line {line}: no open session ended before this")
+            expect(body, ended_text, line)
+            continue
         if tag == "text":
             # site-1 sends its record at most every 30 s: ask the log again until it shows
             end = time.time() + 45
@@ -245,15 +253,16 @@ def run():
             print(f"    [the vendor's open session ended, exit {opened.status}, {cut:.1f} s after the revoke returned]\n    " + opened.out.strip().replace("\n", "\n    "), flush=True)
             if opened.status == 0:
                 fail(f"line {line}: the vendor's open session ended with exit 0")
-            opened = None
-    refusals()
+            opened, ended_text = None, opened.out
+    if GUIDE == "TRIAL.md":
+        refusals()
     if None in (ready, reached, cut, visit):
         fail("the guide did not set up, reach the service, revoke it and clean up")
     if typed["setup"] > SETUP or typed["visit"] > VISIT:
         fail(f"{typed['setup']} typed lines of setup and {typed['visit']} of the visit, more than {SETUP} and {VISIT}")
     if visit > LIMIT:
         fail(f"the visit ended after {visit:.0f} s, more than {LIMIT} s")
-    print(f"\nPASS: TRIAL.md: setup {typed['setup']} command, {ready:.0f} s; the visit {typed['visit']} typed lines, answers included, {visit - ready:.0f} s; "
+    print(f"\nPASS: {GUIDE}: setup {typed['setup']} command, {ready:.0f} s; the visit {typed['visit']} typed lines, answers included, {visit - ready:.0f} s; "
           f"the vendor reached the service {reached:.0f} s after the first command; the revoke ended the open session in {cut:.1f} s")
 
 
