@@ -8,7 +8,12 @@ containers on two docker networks, one a side, and only your relay is on both;
 the customer's and the vendor's machines have no route out.
 
 You need docker with the compose plugin, internet access for the setup,
-and a copy of this directory. Run every command in it. Where a command
+and a copy of this directory:
+`git clone https://github.com/nfltr/vendor-access.git`, then
+`cd vendor-access`. Allow ten minutes: the setup takes a minute or two, the
+visit a few more. An approval lasts a day at most, whatever the vendor asks for.
+
+Run every command in that directory. Where a command
 holds `<invite>`, `<request>` or `<grant>`, paste what an earlier command
 printed. `test_trial.py` runs the commands below, as they are written here.
 
