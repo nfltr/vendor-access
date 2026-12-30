@@ -54,7 +54,7 @@ root passphrases are random, typed by the script at the prompts and never
 printed.
 
 [`transcript.txt`](transcript.txt) is one run, and
-[`demo.cast`](demo.cast) the recording of the same run, on v2.1.123
+[`demo.cast`](demo.cast) the recording of the same run, on v2.1.153
 (`asciinema play demo.cast`, asciinema 2 or newer).
 
 ### On nfltr.xyz

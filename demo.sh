@@ -70,14 +70,17 @@ show() {
 # passphrase typed N times at its prompts. The passphrase is random for this
 # run, lives in this process only and is never printed.
 PASS="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+# After it comes a y: init asks whether both recovery keys are in a safe place
+# (this run's are thrown away with it).
+answers() { for _ in $(seq "$1"); do printf '%s\n' "${PASS}"; done; echo y; }
 typed() {
-	local w="$1" n="$2" rc i
+	local w="$1" n="$2" rc
 	shift 2
 	printf '[%s] $ %s      (the root passphrase typed at its prompt)\n' "${w}" "$*" | sed "s|${T}|<tmp>|g"
 	if [[ "$(uname -s)" == Darwin ]]; then
-		OUT="$(for i in $(seq "${n}"); do printf '%s\n' "${PASS}"; done | on "${w}" "${TO[@]}" 180 script -q /dev/null "$@" 2>&1)"
+		OUT="$(answers "${n}" | on "${w}" "${TO[@]}" 180 script -q /dev/null "$@" 2>&1)"
 	else
-		OUT="$(for i in $(seq "${n}"); do printf '%s\n' "${PASS}"; done | on "${w}" "${TO[@]}" 180 script -qec "$(printf '%q ' "$@")" /dev/null 2>&1)"
+		OUT="$(answers "${n}" | on "${w}" "${TO[@]}" 180 script -qec "$(printf '%q ' "$@")" /dev/null 2>&1)"
 	fi
 	rc=$?
 	OUT="$(printf '%s\n' "${OUT}" | tr -d '\r\b' | sed 's/^\^D//' | grep -v -F -- "${PASS}")"
